@@ -12,12 +12,64 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
 model User {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid()) @db.Uuid
   name      String
-  email     String   @unique
+  email     String    @unique
   password  String
-  role      String   @default("USER")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  role      UserRole  @default(USER)
+  bookings  Booking[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Event {
+  id             String    @id @default(uuid()) @db.Uuid
+  eventCode      String    @unique
+  name           String
+  venue          String
+  category       String
+  startsAt       DateTime  @db.Timestamptz(3)
+  endsAt         DateTime  @db.Timestamptz(3)
+  salesStartsAt  DateTime  @db.Timestamptz(3)
+  salesEndsAt    DateTime  @db.Timestamptz(3)
+  ticketPrice    Decimal   @db.Decimal(10, 2)
+  totalSeats     Int
+  availableSeats Int
+  bookings       Booking[]
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([startsAt])
+  @@index([category, startsAt])
+  @@index([ticketPrice])
+}
+
+model Booking {
+  id          String        @id @default(uuid()) @db.Uuid
+  userId      String        @db.Uuid
+  eventId     String        @db.Uuid
+  quantity    Int
+  cancelledQuantity Int    @default(0)
+  ticketPrice Decimal       @db.Decimal(10, 2)
+  totalPrice  Decimal       @db.Decimal(10, 2)
+  status      BookingStatus @default(CONFIRMED)
+  cancelledAt DateTime?     @db.Timestamptz(3)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event       Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+
+  @@index([userId, status])
+  @@index([eventId, status])
 }
