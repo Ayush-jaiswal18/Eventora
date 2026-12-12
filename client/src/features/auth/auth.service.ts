@@ -40,6 +40,8 @@ export const authService = {
     const response = await apiClient.get<ApiResponse<UserResponse>>(
       "/auth/me",
     );
+
+    
     return response.data.data.user;
   },
 };
