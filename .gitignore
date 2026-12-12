@@ -9,6 +9,7 @@
 
 .env.*
 !.env.example
+!client/.env.production
 
 # Build output
 **/dist/
