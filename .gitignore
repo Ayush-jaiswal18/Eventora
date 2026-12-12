@@ -3,6 +3,10 @@
 
 # Environment files (keep example templates trackable)
 .env
+.env.example
+.env.development
+.env.production
+
 .env.*
 !.env.example
 
