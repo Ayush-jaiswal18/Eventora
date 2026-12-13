@@ -1,114 +1,105 @@
-# Eventora - Event Ticket Booking System
+# Eventora - Incubyte Event Ticket Booking System
 
-Eventora is a full-stack event ticket booking application. Users can discover events, check ticket availability, reserve tickets, and manage eligible cancellations. Administrators can create and manage events, their sale windows, and seat capacity.
+Eventora is a full-stack event discovery and ticket-reservation application. Visitors can browse events, registered users can reserve and manage tickets, and administrators can manage event listings and capacity.
 
-> **Current scope:** Eventora manages reservations and inventory. It does not process payments or issue assigned/numbered seats.
+| Service | URL |
+| --- | --- |
+| Frontend | [eventora18.netlify.app](https://eventora18.netlify.app) |
+| Backend API | [eventora-91fw.onrender.com](https://eventora-91fw.onrender.com) |
+| API health check | [eventora-91fw.onrender.com/health](https://eventora-91fw.onrender.com/health) |
+
+[![Eventora CI/CD](https://github.com/Ayush-jaiswal18/Eventora/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ayush-jaiswal18/Eventora/actions/workflows/ci.yml)
 
 ## Features
 
-### Accounts and access
+### Visitors and users
 
-- Sign up with a name, email, and password; new public accounts receive the `USER` role.
-- Sign in with email and password to receive a signed, one-hour JWT.
-- Passwords are stored as bcrypt hashes. The client stores the bearer token in browser `localStorage`.
-- Role-based access: `USER` accounts use the event discovery and booking pages; `ADMIN` accounts use the event-management dashboard.
-- Public signup does not accept a client-supplied role. A development-only seed script can create an administrator account.
+- Browse, search, filter, and paginate public events; view event details, schedules, ticket prices, sale windows, and seat availability.
+- Create an account and sign in. Public sign-up creates a `USER` account; client-supplied roles are not accepted.
+- Reserve tickets while sales are open and seats are available.
+- View personal bookings and cancel some or all remaining tickets before the event starts.
 
-### Events and discovery
+### Administrators
 
-- Administrators can create, edit, and delete eligible events, including event code, name, category, venue, dates, ticket price, sales window, and available seats.
-- Public API event listing supports text search across name, venue, and category; separate name, venue, and category filters; date and price ranges; event lifecycle; seat availability; and pagination.
-- The signed-in event pages provide text search, category, price, lifecycle, and availability filters, event details, and paginated results.
-- Event lifecycle filters are `UPCOMING`, `ONGOING`, `PAST`, and `ALL`. Ticket sale states include upcoming, open, closed, and sold out.
-- Event start/end times and ticket-sale windows are validated by the API.
-- Past events remain available for event history and cannot be deleted through the API.
+- Create, update, and delete eligible events.
+- Set event details, date/time, ticket price, sales window, and seat capacity.
+- Update capacity while preserving enough capacity for confirmed bookings.
+- Admin accounts are created through a development-only seed command; there is no public admin sign-up flow.
 
-### Bookings and seats
+Event reservations do not process payments or issue assigned seats.
 
-- Signed-in users can book an integer quantity of tickets while the event's sales window is open and seats are available.
-- Booking creation checks and decrements available seats in a database transaction to prevent overbooking.
-- Bookings retain the ticket price at booking time and calculate totals using decimal prices.
-- Users can view their own bookings and cancel some or all of the remaining tickets before the event starts.
-- Cancellation returns the released seats and updates the remaining booking total. Omitting the cancellation quantity cancels all remaining tickets.
-- Users cannot view or cancel another user's booking.
+## Technology
 
-## Tech Stack
-
-| Area | Technologies |
+| Area | Stack |
 | --- | --- |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS |
-| Frontend routing and forms | React Router, React Hook Form, Zod, `@hookform/resolvers` |
-| Frontend API and UI | Axios, Lucide React, Sonner |
+| UI and API | React Router, React Hook Form, Zod, Axios |
 | Backend | Node.js, TypeScript, Express 5 |
-| Database | PostgreSQL |
-| ORM and database adapter | Prisma 7, `@prisma/adapter-pg`, `pg` |
-| Authentication | JSON Web Tokens (`jsonwebtoken`), bcrypt |
-| Validation | Zod |
-| Backend testing | Jest, ts-jest, Supertest |
-| Frontend checks | TypeScript project build, Vite production build, Oxlint |
+| Persistence | PostgreSQL, Prisma 7, Prisma PostgreSQL driver adapter |
+| Security and validation | JWT, bcrypt, Helmet, CORS, Zod |
+| Quality checks | Jest, ts-jest, Supertest, Oxlint, TypeScript |
+| CI/CD | GitHub Actions, an isolated PostgreSQL service, Netlify build hook |
 
-## Project Architecture
+Both `client/` and `server/` have committed `package-lock.json` files. Use `npm ci` for reproducible installs.
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    Browser["Browser<br/>React + TypeScript + Vite"]
-    Client["Client features<br/>auth, events, bookings"]
-    API["Axios API client<br/>Bearer token"]
-    Express["Express app<br/>middleware + /api/v1 routes"]
-    Modules["Route handlers<br/>controllers, services, repositories"]
-    Prisma["Prisma 7<br/>PostgreSQL adapter"]
+    Visitor["Visitor / User / Admin"]
+    Web["Netlify frontend<br/>React + Vite"]
+    API["Render API<br/>Express + TypeScript"]
+    Data["Prisma 7<br/>PostgreSQL adapter"]
     DB[("PostgreSQL")]
 
-    Browser --> Client --> API --> Express --> Modules --> Prisma --> DB
+    Visitor --> Web
+    Web -->|"HTTPS /api/v1"| API
+    API --> Data --> DB
 ```
 
-The client and API are separate npm projects. The client calls the versioned API under `/api/v1`; the server validates requests, applies authentication and role checks where required, and accesses PostgreSQL through Prisma.
+The browser application calls the versioned Express API. The API validates requests, applies authentication and role checks, and accesses PostgreSQL through Prisma.
+
+## Repository layout
 
 ```text
 client/
   src/
     api/                 Axios client and API error handling
-    components/          Shared layout, form, navigation, and event UI
-    features/
-      auth/              Authentication context, schemas, and service
-      bookings/          Booking API service and types
-      events/            Event API service, filters, and lifecycle helpers
-    pages/               Sign-in/up, events, event details, bookings, admin
-  public/                Static public assets
+    components/          Shared layout, forms, navigation, and event UI
+    features/            Auth, bookings, events, and client-side types
+    pages/               Sign-in/up, event discovery/details, bookings, admin
+  public/                Static assets and hosting redirects
+  package.json
+  package-lock.json
 
 server/
   prisma/
     schema.prisma        User, Event, Booking, roles, and booking status
-    migrations/          PostgreSQL schema migrations
+    migrations/          Versioned PostgreSQL schema migrations
   src/
-    config/              JWT and Prisma configuration
-    middleware/          Authentication, role, validation, and error handling
-    modules/
-      auth/               Account endpoints, services, and admin seed logic
-      events/             Event endpoints, validation, and persistence
-      bookings/           Booking and cancellation endpoints, logic, and persistence
-    scripts/              Development admin seed command
-    *.test.ts             Jest tests
-  postman/                API collection and local environment template
+    config/              Prisma and JWT configuration
+    middleware/          Authentication, roles, validation, and errors
+    modules/             Auth, event, and booking routes/services/repositories
+    scripts/             Development admin seed command
+    *.test.ts            Jest and Supertest suites
+  jest.config.cjs
+  package.json
+  package-lock.json
+
+.github/workflows/ci.yml GitHub Actions checks and Netlify deployment trigger
+prompts/chat.json        Exported GitHub Copilot conversation history
 ```
 
-## Prerequisites
+## Local setup
 
-- Node.js **20.19 or newer** (Prisma 7 runtime requirement).
-- npm, included with Node.js. The project includes lockfiles; use `npm ci`.
-- A running PostgreSQL database and a database connection URL.
-- Git to clone the repository.
+### Prerequisites
 
-## Installation & Setup
+- Node.js 24 (the version used by the GitHub Actions workflow) and npm.
+- PostgreSQL for backend development and integration tests.
 
-### 1. Clone the project
+### Backend
 
-```powershell
-git clone https://github.com/Ayush-jaiswal18/Eventora.git
-Set-Location Eventora
-```
-
-### 2. Configure and run the backend
+From the repository root, install dependencies and create a local environment file:
 
 ```powershell
 Set-Location server
@@ -116,41 +107,39 @@ npm ci
 Copy-Item .env.example .env
 ```
 
-Edit `server/.env` and set `DATABASE_URL` to your PostgreSQL database and `JWT_SECRET` to a private, random value of at least 32 bytes. Example format:
+Set the backend variables in `server/.env`. Use a local development database and replace placeholders with your own local-only values:
 
 ```dotenv
 NODE_ENV=development
 PORT=3000
-DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/eventora?schema=public"
+DATABASE_URL="postgresql://<USER>:<PASSWORD>@localhost:5432/eventora?schema=public"
 JWT_SECRET="replace-with-a-private-random-secret-at-least-32-bytes-long"
+ADMIN_NAME="Local Development Admin"
+ADMIN_EMAIL="admin@example.test"
+ADMIN_PASSWORD="replace-with-a-unique-password-of-at-least-16-characters"
 ```
 
-Generate the Prisma client and apply the development migrations:
+Generate Prisma Client, apply development migrations, and start the API:
 
 ```powershell
 npm run db:generate
 npm run db:migrate
+npm run dev
 ```
 
-To create a local administrator, set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `server/.env`, then run:
+The API listens on port `3000` by default. Check `http://localhost:3000/health`.
+
+To create a local admin after configuring the `ADMIN_*` values above:
 
 ```powershell
 npm run db:seed:admin
 ```
 
-The seed command only runs when `NODE_ENV=development`. The admin password must be at least 16 characters and no more than 72 UTF-8 bytes. The seed is idempotent for an existing administrator and refuses to promote an existing `USER`. Do not use the development seed in production.
+The seed command runs only when `NODE_ENV=development`, requires a password between 16 and 72 UTF-8 bytes, is idempotent for an existing admin, and will not promote an existing user. Do not use the development seed command in production.
 
-Start the API:
+### Frontend
 
-```powershell
-npm run dev
-```
-
-The API listens on `http://localhost:3000` by default. Its health endpoint is `http://localhost:3000/health`.
-
-### 3. Configure and run the frontend
-
-In another terminal, from the repository root:
+In another terminal:
 
 ```powershell
 Set-Location client
@@ -158,143 +147,146 @@ npm ci
 Copy-Item .env.example .env
 ```
 
-The example client environment points to the local API:
+Set the frontend API base URL in `client/.env`:
 
 ```dotenv
-VITE_API_BASE_URL=http://localhost:3000/api/v1
+VITE_API_URL=http://localhost:3000/api/v1
 ```
 
-This setting is optional when using the default local API URL. Start the Vite development server:
+Then start Vite:
 
 ```powershell
 npm run dev
 ```
 
-Open the local URL printed by Vite (normally `http://localhost:5173`). Sign up for a `USER` account, or sign in with the development administrator created above.
+### Environment variables
 
-## Environment Variables
-
-Use the example files as templates. Replace placeholders locally and never commit real passwords, tokens, or database credentials.
-
-### Backend (`server/.env`)
-
-| Variable | Required | Purpose |
+| Variable | Component | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | Yes | PostgreSQL connection string used by Prisma. |
-| `JWT_SECRET` | Yes for authentication | Private JWT signing secret; must contain at least 32 bytes. |
-| `NODE_ENV` | For admin seeding | Set to `development` to allow the local admin seed command. |
-| `PORT` | No | HTTP port; defaults to `3000`. |
-| `ADMIN_NAME` | For admin seeding | Name for the development admin account. |
-| `ADMIN_EMAIL` | For admin seeding | Email for the development admin account. |
-| `ADMIN_PASSWORD` | For admin seeding | Unique password; at least 16 characters and at most 72 UTF-8 bytes. |
+| `DATABASE_URL` | Backend | PostgreSQL connection string used by Prisma. Required for Prisma operations and backend tests. |
+| `JWT_SECRET` | Backend | JWT signing secret; authentication requires at least 32 bytes. |
+| `PORT` | Backend | HTTP port; defaults to `3000`. |
+| `NODE_ENV` | Backend | Must be `development` to run the admin seed command. |
+| `ADMIN_NAME` | Backend seed | Name for a development admin account. |
+| `ADMIN_EMAIL` | Backend seed | Email for a development admin account. |
+| `ADMIN_PASSWORD` | Backend seed | Development admin password; 16-72 UTF-8 bytes. |
+| `VITE_API_URL` | Frontend | API base URL compiled into the client. Set it to the API's `/api/v1` base. |
 
-### Frontend (`client/.env`)
+Keep local `.env` files and all real credentials out of source control. The example values above are placeholders, not deployment credentials.
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `VITE_API_BASE_URL` | No | API base URL; defaults to `http://localhost:3000/api/v1`. |
+## Database migrations
 
-## API Documentation
+The Prisma schema is in `server/prisma/schema.prisma`; ordered SQL migrations are in `server/prisma/migrations/`.
 
-The server runs on `http://localhost:3000` by default. JSON success responses use a `success: true` field and a `data` object, except `DELETE /api/v1/events/:id`, which returns `204 No Content`. Validation errors return `400` with an error message and field details; other errors use `success: false` and an `error.message`.
+- For local development, use `npm run db:migrate` to apply migrations and create/update the development database.
+- In CI or another pre-provisioned environment, use `npm run db:migrate:deploy` to apply committed migrations without creating a development migration.
+- Generate the client with `npm run db:generate` after dependency installation or schema changes.
+- Validate the Prisma schema with `npm run db:validate`.
 
-Protected routes use `Authorization: Bearer <JWT>`. Sign-in tokens expire after one hour. Public event endpoints do not require authentication.
+Always use a disposable, isolated database for automated tests. Never point tests or CI at a production database.
 
-| Method | Route | Access | Description |
+## API
+
+Base path: `/api/v1`. Protected endpoints use `Authorization: Bearer <JWT>`. Sign-in returns a one-hour JWT. Success responses normally use `{ "success": true, "data": ... }`; errors use `{ "success": false, "error": ... }`. The health route is outside the API base path.
+
+| Method | Endpoint | Access | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/health` | Public | Health response: `{ "success": true, "message": "Event Booking API is running!" }`. |
-| `POST` | `/api/v1/auth/signup` | Public | Creates a `USER` account from `name`, `email`, and `password`; returns `201` and a safe user object. Password must be at least 8 characters. |
-| `POST` | `/api/v1/auth/signin` | Public | Accepts `email` and `password`; returns the safe user and a one-hour JWT. |
-| `GET` | `/api/v1/auth/me` | Authenticated | Returns the current safe user profile. |
-| `GET` | `/api/v1/events` | Public | Lists events with filters and pagination. |
-| `GET` | `/api/v1/events/:id` | Public | Returns event details by UUID. |
-| `POST` | `/api/v1/events` | `ADMIN` | Creates an event; returns `201` with the created event. |
-| `PATCH` | `/api/v1/events/:id` | `ADMIN` | Updates supplied event fields; returns the updated event. |
-| `DELETE` | `/api/v1/events/:id` | `ADMIN` | Deletes an eligible event with no bookings; returns `204`. Past events and events with bookings are preserved. |
-| `POST` | `/api/v1/bookings` | Authenticated user | Accepts `{ "eventId": "<event-uuid>", "quantity": 2 }`; creates a booking if sales are open and enough seats remain; returns `201`. |
-| `GET` | `/api/v1/bookings/my` | Authenticated user | Lists the caller's bookings, newest first. |
-| `PATCH` | `/api/v1/bookings/:id/cancel` | Booking owner | Optional body `{ "quantity": 1 }` partially cancels tickets; omit the body to cancel all remaining tickets. Returns the updated booking. |
+| `GET` | `/health` | Public | Health response. |
+| `POST` | `/auth/signup` | Public | Create a `USER` account with name, email, and password. |
+| `POST` | `/auth/signin` | Public | Authenticate and return a JWT and safe user profile. |
+| `GET` | `/auth/me` | Authenticated | Return the current user's safe profile. |
+| `GET` | `/events` | Public | Search and list events with filters and pagination. |
+| `GET` | `/events/:id` | Public | Return event details. |
+| `POST` | `/events` | `ADMIN` | Create an event. |
+| `PATCH` | `/events/:id` | `ADMIN` | Update event details or seat capacity. |
+| `DELETE` | `/events/:id` | `ADMIN` | Delete an eligible event; past events are preserved. |
+| `POST` | `/bookings` | Authenticated | Reserve tickets for an event. |
+| `GET` | `/bookings/my` | Authenticated | List the signed-in user's bookings. |
+| `PATCH` | `/bookings/:id/cancel` | Booking owner | Cancel some or all remaining tickets. |
 
-### Event listing query parameters
+### Event listing parameters
 
-`GET /api/v1/events` accepts:
+`GET /events` supports `search` (name, venue, or category), individual `name`, `venue`, and `category` filters, `startDate`, `endDate`, `minPrice`, `maxPrice`, `eventStatus`, `availability`, `page`, and `limit`. Event status is `ALL`, `UPCOMING` (default), `ONGOING`, or `PAST`; availability is `ALL`, `AVAILABLE`, or `SOLD_OUT`. Pagination defaults to page 1 and limit 20; the maximum limit is 100.
 
-| Parameter | Meaning |
-| --- | --- |
-| `search` | Case-insensitive substring search across event name, venue, and category. |
-| `name`, `venue`, `category` | Case-insensitive individual substring filters. |
-| `startDate`, `endDate` | Inclusive event start-date/time range; accepts an ISO date or an ISO-8601 datetime with timezone offset. |
-| `minPrice`, `maxPrice` | Inclusive ticket-price range, with up to two decimal places. |
-| `eventStatus` | `ALL`, `UPCOMING` (default), `ONGOING`, or `PAST`. |
-| `availability` | `ALL` (default), `AVAILABLE`, or `SOLD_OUT`. |
-| `page` | One-based page number; defaults to `1`. |
-| `limit` | Page size; defaults to `20`, maximum `100`. |
+Event creation requires `eventCode`, `name`, `venue`, `category`, `startsAt`, `endsAt`, `salesStartsAt`, `salesEndsAt`, `ticketPrice`, and `availableSeats`. Dates must include a timezone offset; prices are non-negative with at most two decimal places. Event start must be in the future, event end after event start, and ticket sales must end before the event starts.
 
-The response contains `data.events` and `data.pagination` (`page`, `limit`, `total`, and `totalPages`). Upcoming and ongoing results are ordered by start time ascending; past results are ordered descending.
+## Booking and seat rules
 
-### Event creation fields
+- A booking requires an authenticated user, a valid event ID, and a positive integer quantity.
+- Booking is allowed only from `salesStartsAt` inclusive to `salesEndsAt` exclusive, before the event starts, and when enough seats remain.
+- The server reserves inventory with a conditional database update inside a transaction. Competing requests cannot reserve the same remaining seats.
+- Each booking stores the ticket price at purchase time and calculates totals from that stored price.
+- Users can only list and cancel their own bookings. Cancellation is allowed before the event starts; the optional `quantity` must be a positive integer no greater than the remaining quantity. If omitted, all remaining tickets are cancelled.
+- A cancellation returns the selected seats to event availability and updates the remaining total. When no tickets remain, the booking status becomes `CANCELLED`.
+- Ticket sale status is shown as upcoming before sales open, open during the sales window, closed after sales end, or sold out when no seats remain.
+- Payments, refunds, and assigned seats are not implemented.
 
-`POST /api/v1/events` requires `eventCode`, `name`, `venue`, `category`, `startsAt`, `endsAt`, `salesStartsAt`, `salesEndsAt`, `ticketPrice`, and `availableSeats`. Dates must be ISO-8601 timestamps with an offset. Event start must be in the future, event end must follow event start, sales start must precede sales end, and sales must end before the event begins. Prices are non-negative with at most two decimal places. The created event's initial total seat capacity matches its available seats.
+## Testing and verification
 
-Ticket booking is enforced only during the scheduled sales window, before the event starts, and while sufficient seats remain. Event deletion and booking cancellation also enforce their eligibility rules on the server.
+The backend Jest suite includes database-independent API/middleware tests and PostgreSQL-backed integration tests. Integration tests use Prisma against the configured database, create fixtures, and clean them up. The client has no automated test script or frontend test files; its available checks are Oxlint and a TypeScript/Vite production build.
 
-## Testing
-
-Run commands from the indicated project directory:
+Run checks from each project directory:
 
 ```powershell
-# Backend Jest suite (requires a dedicated PostgreSQL database in server/.env)
-Set-Location server
-npm test -- --runInBand
-
-# Frontend production build (includes TypeScript project compilation)
-Set-Location ..\client
+# client/
+npm run lint
 npm run build
 
-# Backend TypeScript production build
-Set-Location ..\server
+# server/ (requires an isolated PostgreSQL database)
+npm run db:generate
 npm run build
+npm run db:migrate:deploy
+npm test -- --ci --runInBand
 ```
 
-The backend integration tests connect to the configured PostgreSQL database, create test records, and remove their fixtures. Use a disposable local test database, not production. The client currently has no test script or frontend test files. `npm run lint` is available in `client`.
+### Results observed in this workspace
 
-**Verification performed while preparing this README:** frontend `npm run build` passed; backend `npm run build` passed; the isolated backend command below passed with 3 suites and 6 tests. The database-backed integration suites were not run for this documentation change.
+- Frontend lint: **passed**.
+- Frontend production build: **passed**.
+- Backend Prisma Client generation and TypeScript build: **passed**.
+- Database-independent Jest tests: **passed**.
+- Full local Jest run: database-backed tests could not authenticate to the explicitly selected loopback test endpoint. This local database limitation is separate from the successful CI run below; no production database was used.
+- GitHub Actions on `main`: **Frontend CI and Backend CI passed**. The initial successful workflow completed in **52 seconds**. Backend CI uses an isolated PostgreSQL service, applies migrations, and runs Jest.
 
-```powershell
-Set-Location server
-npm test -- --runInBand src/app.test.ts src/middleware/error.middleware.test.ts src/middleware/validate.middleware.test.ts
+### TDD evidence
+
+The repository contains focused middleware/API tests and database-backed integration tests for authentication, admin seeding, events, and bookings. That establishes the test coverage present in the repository, but it does not establish that the implementation was developed test-first. No red-green-refactor history or test-first record is available here, so this README does not claim that TDD was followed. For future changes, a verifiable TDD loop is: add a focused failing test, confirm it fails for the expected reason, implement the smallest change, and rerun the focused and relevant broader suites.
+
+## CI/CD
+
+The GitHub Actions workflow in `.github/workflows/ci.yml` runs for pushes and pull requests targeting `main`:
+
+1. **Frontend CI:** Node.js 24, `npm ci`, Oxlint, and a production build.
+2. **Backend CI:** Node.js 24, `npm ci`, Prisma Client generation and TypeScript build, then migrations and Jest against an isolated PostgreSQL 16 service.
+3. **Netlify deployment trigger:** on a push to `main`, after both CI jobs pass, the workflow invokes the configured Netlify build hook. The hook URL is supplied through a GitHub Actions secret and is intentionally not documented here.
+
+The live API is hosted on Render. Render automatic deployment is configured with **After CI Checks Pass**, and the developer has confirmed a successful automatic deployment. The Render service settings are managed outside this repository.
+
+Netlify continuous deployment has been verified through the GitHub Actions CD build hook: the production deployment was published and marked **Live**. The workflow invokes the configured hook only after both CI jobs pass on a push to `main`. The hook URL is supplied through a GitHub Actions secret and is intentionally not documented here.
+
+```mermaid
+flowchart TD
+    Change["Push or pull request to main"] --> Actions["GitHub Actions"]
+    Actions --> Frontend["Frontend CI<br/>Node 24 · npm ci · Oxlint · build"]
+    Actions --> Backend["Backend CI<br/>Node 24 · npm ci · generate · build"]
+    Backend --> TestDB[("Temporary PostgreSQL 16")]
+    TestDB --> Migration["Apply committed migrations"]
+    Migration --> Jest["Run Jest / Supertest"]
+    Frontend --> Gate{"Both CI jobs pass?"}
+    Jest --> Gate
+    Gate -->|"After CI Checks Pass"| RenderDeploy["Render automatic deployment"]
+    Gate -->|"Push to main"| NetlifyHook["GitHub Actions CD build hook"]
+    RenderDeploy --> Render["Render API"]
+    NetlifyHook --> Netlify["Netlify frontend"]
+    Netlify --> Browser["Users"]
+    Browser --> Render
+    Render --> ProductionDB[("Production PostgreSQL<br/>configured outside this repository")]
 ```
 
-## Screenshots
-
-Actual application screenshots can be added here when available. No screenshots are included yet.
-
-<!-- Add genuine screenshots here, for example: -->
-<!-- ![Event discovery page](docs/screenshots/events.png) -->
-<!-- ![Admin event dashboard](docs/screenshots/admin-dashboard.png) -->
+Render's **After CI Checks Pass** setting and the Netlify build-hook deployment are configured separately; the Render service settings are not stored in this repository.
 
 ## My AI Usage
 
-- **GitHub Copilot:** assisted with inspecting this repository and drafting this README from the implementation, scripts, tests, and existing documentation. This statement describes the current documentation task; the repository does not establish whether AI tools were used for earlier application development.
-- **ChatGPT and Gemini:** not credited as development tools because their use is not evidenced by the repository or this documentation task. Add either only if it was actually used during development, and describe its real contribution.
+ChatGPT and GitHub Copilot assisted with project planning, architecture, implementation, debugging, testing guidance, deployment troubleshooting, CI/CD configuration, and documentation. AI-generated suggestions were reviewed against the available source, tests, package scripts, environment examples, and workflow. This account describes the assistance used on the project; it does not replace human review or claim that AI output was accepted without verification.
 
-AI output should be treated as a draft, not as authoritative code or documentation. For this README, claims were checked against the source routes, validation schemas, Prisma models, environment examples, package scripts, and test files; the frontend and backend builds and a targeted backend test run were also executed. Any AI-generated application code should likewise be reviewed, understood, and tested by the project author before use.
-
-AI assistance can speed up exploration, boilerplate, and documentation. It can also misunderstand implementation details, omit edge cases, or suggest unsupported behavior, so human verification remains necessary.
-
-## AI Conversation History
-
-Complete, unedited AI conversation exports belong in the repository-root `prompts/` directory. **That directory was not present when this README was prepared, so no conversation exports are included or claimed to exist.** Add authentic, unedited exports there if available; do not treat this README as an export.
-
-## Known Limitations / Future Improvements
-
-- Payments and refunds are not implemented; bookings reserve tickets and update inventory only.
-- Tickets are quantity-based. There is no seat map or assignment of specific seats.
-- The frontend has no automated test suite configured.
-- The full backend integration suite requires a PostgreSQL test database and was not run during this README update.
-- Add genuine app screenshots and any authentic AI conversation exports if they are available.
-
-## Author
-
-- GitHub: [@Ayush-jaiswal18](https://github.com/Ayush-jaiswal18)
-- Repository: [Ayush-jaiswal18/Eventora](https://github.com/Ayush-jaiswal18/Eventora)
+The exported GitHub Copilot conversation history is available at [`prompts/chat.json`](prompts/chat.json). This export does not imply that all AI conversation histories are included.
