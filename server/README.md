@@ -92,3 +92,5 @@ The seed is idempotent for an existing ADMIN. It refuses to promote an existing 
 5. Run the collection in the Collection Runner in its listed order. It checks `/health`, signup/signin/`me`, event listing and admin CRUD, and booking/list/cancel. The run creates a unique test user and booking event; cancelled bookings remain in the database, so use a local test database.
 
 The collection stores user/admin JWTs and generated event/booking IDs in the selected environment during the run.
+
+Backend deployments are configured to run after successful CI checks.
